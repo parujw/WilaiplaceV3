@@ -104,6 +104,7 @@ const LOOKS: Record<AgentId, Look> = {
   repair: { hair: "#3a2a1a", shirt: "#4cc9f0", accent: "#22222a", top: ["..kkkk..", ".kkkkkk."], topColor: "#f5c518" },
   lease: { hair: "#c9c9d1", shirt: "#7c5cd6", accent: "#ffffff" },
   rooms: { hair: "#d9824b", shirt: "#f472b6", accent: "#ffffff" },
+  accy: { hair: "#4a3426", shirt: "#e0b52f", accent: "#22222a", top: ["........", "........", "........", ".kk..kk."], topColor: "#22222a" },
 };
 
 function Character({ id, x, y }: { id: AgentId; x: number; y: number }) {
@@ -191,6 +192,7 @@ const CELLS: Cell[] = [
   { id: "repair", x: 136, y: 72, w: 60, h: 44, floor: "#dcf1fb" },
   { id: "lease", x: 4, y: 122, w: 60, h: 44, floor: "#ebe4fb" },
   { id: "rooms", x: 70, y: 122, w: 60, h: 44, floor: "#fde4f0" },
+  { id: "accy", x: 136, y: 122, w: 60, h: 44, floor: "#fdf3d6" },
 ];
 
 function Plant({ x, y }: { x: number; y: number }) {
@@ -286,23 +288,6 @@ function Office({ world, selected, onSelect }: { world: World; selected: AgentId
         );
       })}
 
-      {/* มุมกาแฟ / ห้องประชุม */}
-      <g>
-        <rect x={136} y={122} width={60} height={44} fill="#efe9dd" />
-        <rect x={136.5} y={122.5} width={59} height={43} fill="none" stroke="#b9b0d8" />
-        <rect x={139} y={125} width={34} height={7} fill="#1b1240" />
-        <text x={141} y={130.5} fontSize={5} fontWeight={800} fill="#ffffff" fontFamily="ui-monospace, monospace">
-          MEETING
-        </text>
-        <rect x={148} y={140} width={36} height={12} fill="#ffffff" />
-        <rect x={148} y={152} width={36} height={2} fill="#c9c2e8" />
-        {[150, 162, 174].map((x) => (
-          <rect key={x} x={x} y={156} width={6} height={4} fill="#7c5cd6" />
-        ))}
-        <rect x={160} y={143} width={4} height={5} fill="#e8703a" />
-        <rect x={168} y={144} width={6} height={4} fill="#4cc9f0" />
-        <Plant x={188} y={156} />
-      </g>
     </svg>
   );
 }
@@ -437,7 +422,32 @@ export function WorldOffice({ world, propertyName }: { world: World; propertyNam
           <p className="mt-4 text-center text-[13px] text-muted">ไม่มีงานค้าง ✓</p>
         )}
 
+        {agent.report ? (
+          <dl className="mt-4 divide-y divide-line rounded-xl bg-surface-2 px-3">
+            {agent.report.map((r) => (
+              <div key={r.label} className="flex items-center justify-between gap-3 py-2 text-[13px]">
+                <dt className="min-w-0 text-ink-2">{r.label}</dt>
+                <dd
+                  className={`shrink-0 font-bold ${r.tone === "danger" ? "text-danger" : r.tone === "ok" ? "text-ok" : ""}`}
+                >
+                  {r.value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
+
         {agent.draft ? <DraftBox title={agent.draft.title} text={agent.draft.text} /> : null}
+
+        {agent.links?.length ? (
+          <div className="mt-4 flex flex-wrap gap-2">
+            {agent.links.map((l) => (
+              <Link key={l.href} href={l.href} className="rounded-full border border-accent px-4 py-2 text-[13px] font-bold text-accent-strong">
+                {l.label}
+              </Link>
+            ))}
+          </div>
+        ) : null}
 
         <Link
           href={agent.href}

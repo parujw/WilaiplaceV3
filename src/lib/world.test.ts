@@ -97,7 +97,7 @@ describe("buildWorld", () => {
   it("หัวหน้ารวมงานทุกคน และนับคนที่ว่าง", () => {
     const w = buildWorld(input({ today: END, readings: [reading()], bills: [bill({ sentToLineAt: "x" })] }));
     expect(w.totalTasks).toBe(0);
-    expect(w.clear).toBe(7);
+    expect(w.clear).toBe(8);
     expect(agent(w, "head").status).toBe("idle");
   });
 });

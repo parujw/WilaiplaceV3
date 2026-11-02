@@ -11,7 +11,7 @@ import { db } from "./db";
 import type { CollectionName } from "./db/store";
 import type {
   AuditLog, Bill, Cycle, Expense, Lease, MaintenanceRequest, MeterReading,
-  Payment, Property, PropertySummary, Room, RoomView, SessionUser, Tenant,
+  Payment, Property, PropertySummary, Room, RoomView, SessionUser, Tenant, UtilityCost,
 } from "./types";
 
 const byProperty = (propertyId: string) => ({ where: [{ field: "propertyId", op: "==" as const, value: propertyId }] });
@@ -361,13 +361,15 @@ export async function migrationIssues(): Promise<string[]> {
 
 /** W World — คิวงานของพนักงานอัตโนมัติแต่ละคน (ดู src/lib/world.ts) */
 export async function getWorld(propertyId: string) {
-  const [property, views, bills, readings, leases, maintenance] = await Promise.all([
+  const [property, views, bills, readings, leases, maintenance, utilityCosts, expenses] = await Promise.all([
     getProperty(propertyId),
     getRoomViews(propertyId),
     billsOf(propertyId),
     readingsOf(propertyId),
     leasesOf(propertyId),
     maintenanceOf(propertyId),
+    db().list<UtilityCost>("utilityCosts", byProperty(propertyId)),
+    listExpenses(propertyId),
   ]);
-  return buildWorld({ property: property ?? undefined, views, bills, readings, leases, maintenance });
+  return buildWorld({ property: property ?? undefined, views, bills, readings, leases, maintenance, utilityCosts, expenses });
 }

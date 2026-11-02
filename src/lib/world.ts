@@ -14,11 +14,12 @@
 
 import { inBillingWindow } from "./alerts";
 import { currentCycle, daysOverdue } from "./billing";
+import { latestBilledCycle, monthlyPnl } from "./accounting";
 import { listingDraft, reminderDraft, reminderTone, renewalDraft } from "./drafts";
-import { thaiDate } from "./format";
-import type { Bill, Cycle, Lease, MaintenanceRequest, MeterReading, Property, RoomView } from "./types";
+import { cycleLabel, thaiDate } from "./format";
+import type { Bill, Cycle, Expense, Lease, MaintenanceRequest, MeterReading, Property, RoomView, UtilityCost } from "./types";
 
-export type AgentId = "head" | "meter" | "billing" | "line" | "collect" | "repair" | "lease" | "rooms";
+export type AgentId = "head" | "meter" | "billing" | "line" | "collect" | "repair" | "lease" | "rooms" | "accy";
 export type AgentStatus = "idle" | "waiting" | "busy" | "alert";
 
 export interface WorldTask {
@@ -58,6 +59,10 @@ export interface WorldAgent {
   tasks: WorldTask[];
   href: string;
   automation: Automation;
+  /** ตัวเลขสรุปที่โชว์ในการ์ด เช่น งบกำไรขาดทุนของ ACCY */
+  report?: Array<{ label: string; value: string; tone?: "ok" | "danger" }>;
+  /** ทางลัดเพิ่มเติม เช่น ปริ้นใบเตือน */
+  links?: Array<{ label: string; href: string }>;
   /** ร่างรวมของทั้งคิว เช่น โพสต์ประกาศห้องว่างทุกห้องในโพสต์เดียว */
   draft?: AgentDraft;
 }
@@ -68,6 +73,8 @@ export interface WorldInput {
   readings: MeterReading[];
   leases: Lease[];
   maintenance: MaintenanceRequest[];
+  utilityCosts?: UtilityCost[];
+  expenses?: Expense[];
   /** ข้อมูลอาคาร ใช้ทำข้อความร่าง ไม่มีก็ไม่มีร่าง */
   property?: Pick<Property, "name" | "address" | "phone" | "defaultRates" | "payment">;
   cycle?: Cycle;
@@ -211,6 +218,7 @@ export function buildWorld(input: WorldInput): World {
       };
     }),
     href: "/bills?status=unpaid",
+    links: overdue.length > 0 ? [{ label: "ปริ้นใบเตือนติดประตู", href: "/bills/notices" }] : undefined,
     automation: {
       trigger: "ทุกวัน 10:00 หลังเลยกำหนดชำระ",
       cron: "0 10 * * *",
@@ -332,7 +340,63 @@ export function buildWorld(input: WorldInput): World {
     },
   };
 
-  const staff = [meter, billing, line, collect, repair, lease, rooms];
+  /* --- ACCY: กำไรขาดทุนรอบล่าสุด + ค่าน้ำไฟเก็บพอจ่ายไหม --- */
+  const pnlCycle = latestBilledCycle(input.bills, cycle);
+  const pnl = pnlCycle ? monthlyPnl(pnlCycle, input.bills, input.utilityCosts ?? [], input.expenses ?? []) : null;
+  const baht = (v: number) => `${v < 0 ? "-" : ""}${Math.abs(v).toLocaleString("th-TH")} บาท`;
+  const losses = pnl?.utilities.filter((u) => u.margin < 0) ?? [];
+  const accy: WorldAgent = {
+    id: "accy",
+    name: "ACCY",
+    role: "บัญชีรายรับรายจ่าย",
+    status: statusOf(losses.length, losses.length > 0),
+    summary: !pnl
+      ? "ยังไม่มีบิลให้สรุป"
+      : `${cycleLabel(pnl.cycle)} ${pnl.net >= 0 ? "เหลือ" : "ขาดทุน"} ${Math.abs(pnl.net).toLocaleString("th-TH")} บาท`,
+    tasks: losses.map((u) => ({
+      id: `accy-${u.kind}`,
+      label: `${u.label}ขาดทุน ${Math.abs(u.margin).toLocaleString("th-TH")} บาท`,
+      detail: `เก็บได้ ${u.billed.toLocaleString("th-TH")} · จ่ายจริง ${u.cost.toLocaleString("th-TH")} บาท${
+        u.units ? ` (${u.units.toLocaleString("th-TH")} หน่วย)` : ""
+      } · พิจารณาปรับอัตราในหน้าอาคาร`,
+      href: "/property",
+    })),
+    href: "/expenses",
+    report: pnl
+      ? [
+          { label: `รายได้ ${cycleLabel(pnl.cycle, "full")}`, value: baht(pnl.revenue) },
+          { label: "เก็บเงินได้แล้ว (รวมเงินประกัน)", value: baht(pnl.collected) },
+          {
+            label:
+              pnl.actualUtility.electricity || pnl.actualUtility.water
+                ? "ต้นทุนค่าน้ำไฟ (ตามบิลที่บันทึก)"
+                : pnl.costCycle
+                  ? "ต้นทุนค่าน้ำไฟ (ประมาณจากหน่วย)"
+                  : "ต้นทุนค่าน้ำไฟ (ยังไม่มีข้อมูล)",
+            value: baht(-pnl.utilityCost),
+          },
+          {
+            label: pnl.expenseCount > 0 ? `รายจ่ายอื่น ${pnl.expenseCount} รายการ` : "รายจ่ายอื่น (ยังไม่ได้บันทึก)",
+            value: baht(-pnl.expenses),
+          },
+          { label: "คงเหลือ", value: baht(pnl.net), tone: pnl.net >= 0 ? "ok" : "danger" },
+          ...pnl.utilities.map((u) => ({
+            label: `${u.label}: เก็บ ${u.billed.toLocaleString("th-TH")} − จ่าย ${u.cost.toLocaleString("th-TH")}`,
+            value: `${u.margin >= 0 ? "+" : ""}${u.margin.toLocaleString("th-TH")}`,
+            tone: (u.margin >= 0 ? "ok" : "danger") as "ok" | "danger",
+          })),
+        ]
+      : undefined,
+    links: [{ label: "บันทึกรายจ่าย", href: "/expenses" }],
+    automation: {
+      trigger: "ทุกวันที่ 1 09:00",
+      cron: "0 9 1 * *",
+      action: "สรุปกำไรขาดทุนเดือนที่แล้ว และเตือนถ้าค่าน้ำไฟที่เก็บไม่พอจ่าย",
+      mode: "auto",
+    },
+  };
+
+  const staff = [meter, billing, line, collect, repair, lease, rooms, accy];
   // งานของคนที่ "รอคิว" (เช่น มิเตอร์กลางเดือน) ยังทำไม่ได้ ไม่นับเป็นงานค้าง
   const active = staff.filter((a) => a.status === "busy" || a.status === "alert");
   const totalTasks = active.reduce((s, a) => s + a.tasks.length, 0);
