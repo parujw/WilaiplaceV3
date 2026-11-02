@@ -14,8 +14,9 @@
 
 import { inBillingWindow } from "./alerts";
 import { currentCycle, daysOverdue } from "./billing";
+import { listingDraft, reminderDraft, reminderTone, renewalDraft } from "./drafts";
 import { thaiDate } from "./format";
-import type { Bill, Cycle, Lease, MaintenanceRequest, MeterReading, RoomView } from "./types";
+import type { Bill, Cycle, Lease, MaintenanceRequest, MeterReading, Property, RoomView } from "./types";
 
 export type AgentId = "head" | "meter" | "billing" | "line" | "collect" | "repair" | "lease" | "rooms";
 export type AgentStatus = "idle" | "waiting" | "busy" | "alert";
@@ -25,6 +26,15 @@ export interface WorldTask {
   label: string;
   detail?: string;
   href: string;
+  /** ข้อความร่างให้คัดลอกหรือส่ง SMS — เจ้าของตรวจแล้วส่งเอง ระบบไม่ส่งให้ */
+  draft?: string;
+  /** เบอร์ผู้รับ ใช้เปิดแอป SMS / โทร */
+  phone?: string;
+}
+
+export interface AgentDraft {
+  title: string;
+  text: string;
 }
 
 export interface Automation {
@@ -48,6 +58,8 @@ export interface WorldAgent {
   tasks: WorldTask[];
   href: string;
   automation: Automation;
+  /** ร่างรวมของทั้งคิว เช่น โพสต์ประกาศห้องว่างทุกห้องในโพสต์เดียว */
+  draft?: AgentDraft;
 }
 
 export interface WorldInput {
@@ -56,6 +68,8 @@ export interface WorldInput {
   readings: MeterReading[];
   leases: Lease[];
   maintenance: MaintenanceRequest[];
+  /** ข้อมูลอาคาร ใช้ทำข้อความร่าง ไม่มีก็ไม่มีร่าง */
+  property?: Pick<Property, "name" | "address" | "phone" | "defaultRates" | "payment">;
   cycle?: Cycle;
   today?: Date;
 }
@@ -83,6 +97,11 @@ export function buildWorld(input: WorldInput): World {
   const window = inBillingWindow(cycle, today);
   const occupied = input.views.filter((v) => v.lease);
   const liveBills = input.bills.filter((b) => b.status !== "void");
+  const property = input.property;
+  // เบอร์ปัจจุบันของผู้เช่าในห้อง — บิลเก่าเก็บเบอร์ ณ วันออกบิล ซึ่งอาจเปลี่ยนไปแล้ว
+  const phoneOfRoom = new Map(occupied.map((v) => [v.room.id, v.tenant?.phone?.trim() ?? ""]));
+  const tenantOfLease = new Map(occupied.map((v) => [v.lease!.id, v.tenant]));
+  const TONE_LABEL = { gentle: "เตือนสุภาพ", firm: "เตือนจริงจัง", formal: "หนังสือทวงถาม" } as const;
 
   /* --- MITER: ห้องที่มีคนอยู่แต่ยังไม่จดมิเตอร์รอบนี้ --- */
   const readRooms = new Set(input.readings.filter((r) => r.cycle === cycle).map((r) => r.roomId));
@@ -180,17 +199,22 @@ export function buildWorld(input: WorldInput): World {
     status: statusOf(overdue.length, overdue.some((b) => daysOverdue(b.dueDate, today) > 30)),
     summary:
       overdue.length === 0 ? "ไม่มีค้างชำระ" : `ค้าง ${overdue.length} บิล · ${overdueSum.toLocaleString("th-TH")} บาท`,
-    tasks: overdue.map((b) => ({
-      id: `collect-${b.id}`,
-      label: `ทวงห้อง ${b.roomNo} · ${b.balance.toLocaleString("th-TH")} บาท`,
-      detail: `เกินกำหนด ${daysOverdue(b.dueDate, today)} วัน · ${b.tenantSnapshot.name}`,
-      href: `/bills/${encodeURIComponent(b.id)}`,
-    })),
+    tasks: overdue.map((b) => {
+      const days = daysOverdue(b.dueDate, today);
+      return {
+        id: `collect-${b.id}`,
+        label: `ทวงห้อง ${b.roomNo} · ${b.balance.toLocaleString("th-TH")} บาท`,
+        detail: `เกินกำหนด ${days} วัน · ${b.tenantSnapshot.name} · ร่างแบบ${TONE_LABEL[reminderTone(days)]}`,
+        href: `/bills/${encodeURIComponent(b.id)}`,
+        draft: property ? reminderDraft(b, days, property) : undefined,
+        phone: phoneOfRoom.get(b.roomId) || b.tenantSnapshot.phone?.trim() || undefined,
+      };
+    }),
     href: "/bills?status=unpaid",
     automation: {
       trigger: "ทุกวัน 10:00 หลังเลยกำหนดชำระ",
       cron: "0 10 * * *",
-      action: "ร่างข้อความเตือนชำระแบบสุภาพ ไล่ตามจำนวนวันที่ค้าง",
+      action: "ร่างข้อความเตือนชำระ ไล่โทนตามวันที่ค้าง คัดลอกหรือส่ง SMS ได้",
       mode: "approve",
     },
   };
@@ -237,11 +261,24 @@ export function buildWorld(input: WorldInput): World {
     summary: expiring.length === 0 ? `ไม่มีสัญญาหมดใน ${EXPIRY_DAYS} วัน` : `สัญญาใกล้หมด ${expiring.length} ฉบับ`,
     tasks: expiring.map((l) => {
       const room = roomByLease.get(l.id);
+      const tenant = tenantOfLease.get(l.id);
       return {
         id: `lease-${l.id}`,
         label: `ต่อสัญญาห้อง ${room?.roomNo ?? "—"}`,
-        detail: `${l.endDate! < todayIso ? "หมดแล้ว" : "สิ้นสุด"} ${thaiDate(l.endDate!)}`,
+        detail: `${l.endDate! < todayIso ? "หมดแล้ว" : "สิ้นสุด"} ${thaiDate(l.endDate!)}${tenant ? ` · ${tenant.name}` : ""}`,
         href: room ? `/rooms/${room.id}` : "/tenants",
+        draft:
+          property && room
+            ? renewalDraft({
+                tenantName: tenant?.name ?? "",
+                roomNo: room.roomNo,
+                endDate: l.endDate!,
+                rent: l.rent,
+                expired: l.endDate! < todayIso,
+                propertyName: property.name,
+              })
+            : undefined,
+        phone: tenant?.phone?.trim() || undefined,
       };
     }),
     href: "/tenants",
@@ -256,20 +293,20 @@ export function buildWorld(input: WorldInput): World {
   /* --- ROOMY: ห้องว่าง + ห้องที่กำลังทำความสะอาด/ซ่อม --- */
   const vacant = input.views.filter((v) => !v.lease);
   const notReady = input.views.filter((v) => v.room.condition !== "ready");
+  const vacantReady = vacant.filter((v) => v.room.condition === "ready");
   const roomTasks: WorldTask[] = [
     ...notReady.map((v) => ({
       id: `room-cond-${v.room.id}`,
       label: `ห้อง ${v.room.roomNo} ${v.room.condition === "cleaning" ? "รอทำความสะอาด" : "รอซ่อม"}`,
       href: `/rooms/${v.room.id}`,
     })),
-    ...vacant
-      .filter((v) => v.room.condition === "ready")
-      .map((v) => ({
-        id: `room-vacant-${v.room.id}`,
-        label: `ห้อง ${v.room.roomNo} ว่าง พร้อมปล่อยเช่า`,
-        detail: `ราคาป้าย ${v.room.baseRent.toLocaleString("th-TH")} บาท`,
-        href: `/rooms/${v.room.id}`,
-      })),
+    ...vacantReady.map((v) => ({
+      id: `room-vacant-${v.room.id}`,
+      label: `ห้อง ${v.room.roomNo} ว่าง พร้อมปล่อยเช่า`,
+      detail: `ราคาป้าย ${v.room.baseRent.toLocaleString("th-TH")} บาท`,
+      href: `/rooms/${v.room.id}`,
+      draft: property ? listingDraft(property, [v.room]) : undefined,
+    })),
   ];
   const rooms: WorldAgent = {
     id: "rooms",
@@ -280,10 +317,17 @@ export function buildWorld(input: WorldInput): World {
       roomTasks.length === 0 ? "ห้องเต็มทุกห้อง" : `ว่าง ${vacant.length} · ไม่พร้อม ${notReady.length} ห้อง`,
     tasks: roomTasks,
     href: "/property",
+    draft:
+      property && vacantReady.length > 0
+        ? {
+            title: `ประกาศห้องว่าง ${vacantReady.length} ห้อง (Facebook / Marketplace)`,
+            text: listingDraft(property, vacantReady.map((v) => v.room)),
+          }
+        : undefined,
     automation: {
       trigger: "ทุกวันศุกร์ 15:00",
       cron: "0 15 * * 5",
-      action: "สรุปห้องว่าง + ร่างประกาศหาผู้เช่า",
+      action: "ร่างประกาศหาผู้เช่าให้คัดลอกไปโพสต์ (ทำแล้ว ดูด้านล่าง)",
       mode: "approve",
     },
   };

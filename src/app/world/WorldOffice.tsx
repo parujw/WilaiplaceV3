@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import type { AgentId, AgentStatus, World, WorldAgent } from "@/lib/world";
+import { smsHref } from "@/lib/drafts";
+import type { AgentId, AgentStatus, World, WorldAgent, WorldTask } from "@/lib/world";
 
 /* ------------------------------------------------------------------ */
 /* พิกเซลอาร์ต — วาดทุกอย่างด้วย <rect> ใน SVG ไม่ใช้รูปหรือฟอนต์ภายนอก      */
@@ -426,16 +427,7 @@ export function WorldOffice({ world, propertyName }: { world: World; propertyNam
         {agent.tasks.length > 0 ? (
           <ul className="mt-4 divide-y divide-line">
             {agent.tasks.slice(0, 8).map((t) => (
-              <li key={t.id}>
-                <Link href={t.href} className="flex items-center gap-3 py-2.5 active:opacity-70">
-                  <span className="h-2 w-2 shrink-0" style={{ background: BUBBLE[agent.status] }} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[14px] font-semibold">{t.label}</span>
-                    {t.detail ? <span className="block truncate text-[12px] text-muted">{t.detail}</span> : null}
-                  </span>
-                  <span className="text-[13px] text-accent">›</span>
-                </Link>
-              </li>
+              <TaskRow key={t.id} task={t} color={BUBBLE[agent.status]} />
             ))}
             {agent.tasks.length > 8 ? (
               <li className="py-2.5 text-[12px] text-muted">และอีก {agent.tasks.length - 8} งาน</li>
@@ -444,6 +436,8 @@ export function WorldOffice({ world, propertyName }: { world: World; propertyNam
         ) : (
           <p className="mt-4 text-center text-[13px] text-muted">ไม่มีงานค้าง ✓</p>
         )}
+
+        {agent.draft ? <DraftBox title={agent.draft.title} text={agent.draft.text} /> : null}
 
         <Link
           href={agent.href}
@@ -457,6 +451,95 @@ export function WorldOffice({ world, propertyName }: { world: World; propertyNam
         คิวงานชุดนี้อ่านเป็น JSON ได้ที่ <code className="font-mono">/api/world</code> เพื่อต่อกับตัวตั้งเวลา
         งานที่แตะเงินหรือส่งถึงผู้เช่าจะรอเจ้าของกดยืนยันเสมอ
       </p>
+    </div>
+  );
+}
+
+/* ------------------------------ ข้อความร่าง ------------------------------ */
+
+function useCopy() {
+  const [copied, setCopied] = useState<string | null>(null);
+  async function copy(key: string, value: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+    } catch {
+      // เบราว์เซอร์ใน LINE/บางรุ่นไม่ให้ใช้ clipboard API — ถอยไปใช้ textarea ชั่วคราว
+      const el = document.createElement("textarea");
+      el.value = value;
+      el.setAttribute("readonly", "");
+      el.style.position = "fixed";
+      el.style.opacity = "0";
+      document.body.appendChild(el);
+      el.select();
+      document.execCommand("copy");
+      el.remove();
+    }
+    setCopied(key);
+    setTimeout(() => setCopied((c) => (c === key ? null : c)), 1800);
+  }
+  return { copied, copy };
+}
+
+const ACTION_BTN = "rounded-full bg-surface-2 px-3 py-1.5 text-[12px] font-semibold text-ink-2 active:bg-line";
+
+function TaskRow({ task, color }: { task: WorldTask; color: string }) {
+  const [open, setOpen] = useState(false);
+  const { copied, copy } = useCopy();
+  const sms = task.draft && task.phone ? smsHref(task.phone, task.draft) : null;
+
+  return (
+    <li className="py-2.5">
+      <Link href={task.href} className="flex items-center gap-3 active:opacity-70">
+        <span className="h-2 w-2 shrink-0" style={{ background: color }} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[14px] font-semibold">{task.label}</span>
+          {task.detail ? <span className="block truncate text-[12px] text-muted">{task.detail}</span> : null}
+        </span>
+        <span className="text-[13px] text-accent">›</span>
+      </Link>
+      {task.draft ? (
+        <div className="mt-2 pl-5">
+          <div className="flex flex-wrap gap-1.5">
+            <button type="button" className={ACTION_BTN} onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+              {open ? "ซ่อนร่าง" : "ดูร่างข้อความ"}
+            </button>
+            <button type="button" className={ACTION_BTN} onClick={() => copy("t", task.draft!)}>
+              {copied ? "คัดลอกแล้ว ✓" : "คัดลอก"}
+            </button>
+            {sms ? (
+              <a href={sms} className={ACTION_BTN}>
+                ส่ง SMS
+              </a>
+            ) : null}
+            {task.phone ? (
+              <a href={`tel:${task.phone.replace(/[^\d+]/g, "")}`} className={ACTION_BTN}>
+                โทร
+              </a>
+            ) : null}
+          </div>
+          {open ? (
+            <pre className="mt-2 whitespace-pre-wrap break-words rounded-xl bg-surface-2 p-3 font-sans text-[13px] leading-relaxed">
+              {task.draft}
+            </pre>
+          ) : null}
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
+function DraftBox({ title, text }: { title: string; text: string }) {
+  const { copied, copy } = useCopy();
+  return (
+    <div className="mt-4 rounded-xl border border-dashed border-accent/50 bg-accent-soft/40 p-3">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[12px] font-bold text-accent-strong">{title}</p>
+        <button type="button" className="shrink-0 rounded-full bg-accent px-3 py-1.5 text-[12px] font-bold text-white" onClick={() => copy("all", text)}>
+          {copied ? "คัดลอกแล้ว ✓" : "คัดลอกโพสต์"}
+        </button>
+      </div>
+      <pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap break-words font-sans text-[13px] leading-relaxed">{text}</pre>
+      <p className="mt-2 text-[11px] text-muted">ตรวจรายละเอียดก่อนโพสต์ แนบรูปห้องเองได้เลย</p>
     </div>
   );
 }

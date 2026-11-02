@@ -125,3 +125,27 @@ describe("dailyBrief", () => {
     expect(text).toContain("และอีก 3 งาน");
   });
 });
+
+describe("ข้อความร่างใน W World", () => {
+  const property = { name: "วิไลเพลส 1", address: "", phone: "0812345678", defaultRates: RATES, payment: undefined };
+
+  it("ROOMY มีโพสต์รวมของห้องว่างที่พร้อม ไม่รวมห้องที่ยังทำความสะอาด", () => {
+    const ready = view({ room: room({ id: "r401", roomNo: "401", activeLeaseId: null }), lease: null, tenant: null });
+    const dirty = view({ room: room({ id: "r402", roomNo: "402", activeLeaseId: null, condition: "cleaning" }), lease: null, tenant: null });
+    const roomy = agent(buildWorld(input({ property, views: [view(), ready, dirty] })), "rooms");
+    expect(roomy.draft?.text).toContain("ห้อง 401");
+    expect(roomy.draft?.text).not.toContain("ห้อง 402");
+  });
+
+  it("CASHY ใช้เบอร์ปัจจุบันของผู้เช่า และมีร่างข้อความ", () => {
+    const w = buildWorld(input({ property, bills: [bill({ cycle: "202607", dueDate: "2026-08-01" })] }));
+    const task = agent(w, "collect").tasks[0];
+    expect(task.phone).toBe("081");
+    expect(task.draft).toContain("ห้อง 101");
+  });
+
+  it("ไม่มีข้อมูลอาคารก็ไม่มีร่าง", () => {
+    const w = buildWorld(input({ bills: [bill({ cycle: "202607", dueDate: "2026-08-01" })] }));
+    expect(agent(w, "collect").tasks[0].draft).toBeUndefined();
+  });
+});

@@ -361,12 +361,13 @@ export async function migrationIssues(): Promise<string[]> {
 
 /** W World — คิวงานของพนักงานอัตโนมัติแต่ละคน (ดู src/lib/world.ts) */
 export async function getWorld(propertyId: string) {
-  const [views, bills, readings, leases, maintenance] = await Promise.all([
+  const [property, views, bills, readings, leases, maintenance] = await Promise.all([
+    getProperty(propertyId),
     getRoomViews(propertyId),
     billsOf(propertyId),
     readingsOf(propertyId),
     leasesOf(propertyId),
     maintenanceOf(propertyId),
   ]);
-  return buildWorld({ views, bills, readings, leases, maintenance });
+  return buildWorld({ property: property ?? undefined, views, bills, readings, leases, maintenance });
 }
