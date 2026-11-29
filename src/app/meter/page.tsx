@@ -117,7 +117,7 @@ export default async function MeterPage({
             <span className="min-w-0">
               <span className="block text-[14px] font-bold">พิมพ์ใบให้ผู้เช่าจดมิเตอร์เอง</span>
               <span className="block text-[12px] text-muted">
-                A4 แผ่นละ 2 ใบ · มีเลขครั้งก่อนพิมพ์มาให้ · {rows.length} ห้อง
+                A4 แผ่นละ 2 ใบ · เลือกไฟ น้ำ หรือทั้งคู่ · {rows.length} ห้อง
               </span>
             </span>
             <IconChevron className="h-5 w-5 shrink-0 text-muted" />
@@ -131,7 +131,7 @@ export default async function MeterPage({
           <span className="min-w-0">
             <span className="block text-[14px] font-bold">พิมพ์ใบจดมิเตอร์เปล่า (อาคารอื่น)</span>
             <span className="block text-[12px] text-muted">
-              ให้ผู้เช่ากรอกห้องและชื่อเอง · มี QR ไลน์ส่งกลับเหมือนกัน
+              ให้ผู้เช่ากรอกห้องและชื่อเอง · เลือกไฟ น้ำ หรือทั้งคู่
             </span>
           </span>
           <IconChevron className="h-5 w-5 shrink-0 text-muted" />

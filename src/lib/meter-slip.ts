@@ -79,3 +79,31 @@ export function cycleFromMonthInput(value: string | undefined): string | null {
   if (month < 1 || month > 12) return null;
   return `${match[1]}${match[2]}`;
 }
+
+/**
+ * มิเตอร์ที่จะให้ผู้เช่าจดในใบ — บางอาคารคิดค่าน้ำเหมาจ่าย หรือการไฟฟ้าจดเอง
+ * พิมพ์ช่องที่ไม่ต้องจดไปด้วย ผู้เช่าจะจดมาเปล่าๆ หรือโทรมาถามว่าต้องจดอะไร
+ */
+export type SlipMeters = "both" | "elec" | "water";
+export type MeterKind = "elec" | "water";
+
+export const SLIP_METER_OPTIONS: Array<{ value: SlipMeters; label: string }> = [
+  { value: "both", label: "ไฟฟ้าและน้ำ" },
+  { value: "elec", label: "ไฟฟ้าอย่างเดียว" },
+  { value: "water", label: "น้ำอย่างเดียว" },
+];
+
+/** อ่านจาก URL — ไม่ได้ระบุหรืออ่านไม่ออกพิมพ์ทั้งคู่ เหมือนใบเดิมก่อนมีตัวเลือกนี้ */
+export function parseSlipMeters(param: string | undefined): SlipMeters {
+  return param === "elec" || param === "water" ? param : "both";
+}
+
+export function slipMeterKinds(meters: SlipMeters): MeterKind[] {
+  return meters === "both" ? ["elec", "water"] : [meters];
+}
+
+export const METER_LABEL: Record<MeterKind, string> = { elec: "ไฟฟ้า", water: "น้ำ" };
+
+export function slipTitle(meters: SlipMeters): string {
+  return meters === "both" ? "ใบจดมิเตอร์น้ำ–ไฟ ด้วยตนเอง" : `ใบจดมิเตอร์${METER_LABEL[meters]} ด้วยตนเอง`;
+}
