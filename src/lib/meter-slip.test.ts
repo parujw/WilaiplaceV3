@@ -4,6 +4,9 @@ import {
   BLANK_PAGES_MAX,
   blankPageCount,
   chunk,
+  parseSlipMeters,
+  slipMeterKinds,
+  slipTitle,
   cycleFromMonthInput,
   slipDueDate,
   SLIPS_PER_PAGE,
@@ -96,5 +99,20 @@ describe("cycleFromMonthInput", () => {
     expect(cycleFromMonthInput("2026-13")).toBeNull();
     expect(cycleFromMonthInput("2026-00")).toBeNull();
     expect(cycleFromMonthInput("202610")).toBeNull();
+  });
+});
+
+describe("เลือกมิเตอร์ที่จะพิมพ์", () => {
+  it("ไม่ระบุหรือค่าแปลกๆ พิมพ์ทั้งคู่เหมือนใบเดิม", () => {
+    expect(parseSlipMeters(undefined)).toBe("both");
+    expect(parseSlipMeters("gas")).toBe("both");
+    expect(slipMeterKinds("both")).toEqual(["elec", "water"]);
+  });
+
+  it("เลือกอย่างเดียวได้แถวเดียวและหัวใบบอกชัดว่าจดอะไร", () => {
+    expect(slipMeterKinds(parseSlipMeters("water"))).toEqual(["water"]);
+    expect(slipTitle("water")).toBe("ใบจดมิเตอร์น้ำ ด้วยตนเอง");
+    expect(slipTitle("elec")).toBe("ใบจดมิเตอร์ไฟฟ้า ด้วยตนเอง");
+    expect(slipTitle("both")).toBe("ใบจดมิเตอร์น้ำ–ไฟ ด้วยตนเอง");
   });
 });

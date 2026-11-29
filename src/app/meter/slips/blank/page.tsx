@@ -5,6 +5,11 @@ import {
   blankPageCount,
   chunk,
   cycleFromMonthInput,
+  METER_LABEL,
+  parseSlipMeters,
+  SLIP_METER_OPTIONS,
+  slipMeterKinds,
+  slipTitle,
   slipDueDate,
   SLIPS_PER_PAGE,
 } from "@/lib/meter-slip";
@@ -27,7 +32,7 @@ export const dynamic = "force-dynamic";
 export default async function BlankMeterSlipsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ building?: string; phone?: string; month?: string; due?: string; pages?: string }>;
+  searchParams: Promise<{ building?: string; phone?: string; month?: string; due?: string; pages?: string; meters?: string }>;
 }) {
   const params = await searchParams;
   const { property } = await requireContext();
@@ -40,6 +45,7 @@ export default async function BlankMeterSlipsPage({
   // กำหนดส่งต้องผูกกับเดือน ไม่รู้เดือนก็บอกวันที่ไม่ได้
   const dueDate = cycle && dueDay ? slipDueDate(cycle, dueDay) : null;
   const pageCount = blankPageCount(params.pages);
+  const meters = parseSlipMeters(params.meters);
 
   const pages = chunk(
     Array.from({ length: pageCount * SLIPS_PER_PAGE }, (_, i) => i),
@@ -75,6 +81,16 @@ export default async function BlankMeterSlipsPage({
             <input name="due" type="number" min={1} max={31} defaultValue={dueDay ?? ""} placeholder="ต้องเลือกเดือน" />
           </label>
           <label>
+            มิเตอร์ที่ให้จด
+            <select name="meters" defaultValue={meters}>
+              {SLIP_METER_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
             จำนวนแผ่น (แผ่นละ {SLIPS_PER_PAGE} ใบ)
             <input name="pages" type="number" min={1} max={BLANK_PAGES_MAX} defaultValue={pageCount} />
           </label>
@@ -88,7 +104,7 @@ export default async function BlankMeterSlipsPage({
             <article className="slip" key={slipIndex}>
               <header className="slip-head">
                 <div className="head-main">
-                  <p className="title">ใบจดมิเตอร์น้ำ–ไฟ ด้วยตนเอง</p>
+                  <p className="title">{slipTitle(meters)}</p>
                   {building ? (
                     <p className="org">
                       {building}
@@ -136,10 +152,10 @@ export default async function BlankMeterSlipsPage({
                   </tr>
                 </thead>
                 <tbody>
-                  {(["ไฟฟ้า", "น้ำ"] as const).map((meter) => (
-                    <tr key={meter}>
+                  {slipMeterKinds(meters).map((kind) => (
+                    <tr key={kind}>
                       <td className="what">
-                        {meter} <span className="unit">(หน่วย)</span>
+                        {METER_LABEL[kind]} <span className="unit">(หน่วย)</span>
                       </td>
                       <td className="prev-box">
                         <span className="box soft" />

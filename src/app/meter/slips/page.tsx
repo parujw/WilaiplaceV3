@@ -2,9 +2,10 @@ import Link from "next/link";
 import { lastReadingFor } from "@/lib/billing";
 import { cycleLabel, thaiDate } from "@/lib/format";
 import { requireContext } from "@/lib/guard";
-import { chunk, slipDueDate, SLIPS_PER_PAGE } from "@/lib/meter-slip";
+import { chunk, METER_LABEL, parseSlipMeters, slipDueDate, slipMeterKinds, SLIPS_PER_PAGE, slipTitle } from "@/lib/meter-slip";
 import { currentCycle, getRoomViews, listMeterReadings } from "@/lib/repo";
 import { sarabun } from "./font";
+import { MeterChoice } from "./MeterChoice";
 import { PrintBar } from "./PrintBar";
 import { SendToLine } from "./SendToLine";
 import "./slips.css";
@@ -43,9 +44,10 @@ function previousText(value: number | null): string {
 export default async function MeterSlipsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ cycle?: string; due?: string; room?: string }>;
+  searchParams: Promise<{ cycle?: string; due?: string; room?: string; meters?: string }>;
 }) {
-  const { cycle: cycleParam, due: dueParam, room: roomParam } = await searchParams;
+  const { cycle: cycleParam, due: dueParam, room: roomParam, meters: metersParam } = await searchParams;
+  const meters = parseSlipMeters(metersParam);
   const { property } = await requireContext();
   const cycle = /^\d{6}$/.test(cycleParam ?? "") ? cycleParam! : currentCycle();
 
@@ -75,6 +77,7 @@ export default async function MeterSlipsPage({
   return (
     <main className={`${sarabun.className} slips`}>
       <PrintBar backHref={`/meter?cycle=${cycle}`} />
+      <MeterChoice current={meters} params={{ cycle: cycleParam, due: dueParam, room: roomParam }} />
 
       {slips.length === 0 ? (
         <div className="empty">
@@ -95,7 +98,7 @@ export default async function MeterSlipsPage({
               <article className="slip" key={slip.roomNo}>
                 <header className="slip-head">
                   <div>
-                    <p className="title">ใบจดมิเตอร์น้ำ–ไฟ ด้วยตนเอง</p>
+                    <p className="title">{slipTitle(meters)}</p>
                     <p className="org">
                       {property.name}
                       {property.phone ? ` · โทร ${property.phone}` : ""}
@@ -130,30 +133,22 @@ export default async function MeterSlipsPage({
                     </tr>
                   </thead>
                   <tbody>
-                    <tr>
-                      <td className="what">
-                        ไฟฟ้า <span className="unit">(หน่วย)</span>
-                      </td>
-                      <td className="prev">{previousText(slip.elecPrevious)}</td>
-                      <td className="fix">
-                        <span className="box soft" />
-                      </td>
-                      <td className="now">
-                        <span className="box" />
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="what">
-                        น้ำ <span className="unit">(หน่วย)</span>
-                      </td>
-                      <td className="prev">{previousText(slip.waterPrevious)}</td>
-                      <td className="fix">
-                        <span className="box soft" />
-                      </td>
-                      <td className="now">
-                        <span className="box" />
-                      </td>
-                    </tr>
+                    {slipMeterKinds(meters).map((kind) => (
+                      <tr key={kind}>
+                        <td className="what">
+                          {METER_LABEL[kind]} <span className="unit">(หน่วย)</span>
+                        </td>
+                        <td className="prev">
+                          {previousText(kind === "elec" ? slip.elecPrevious : slip.waterPrevious)}
+                        </td>
+                        <td className="fix">
+                          <span className="box soft" />
+                        </td>
+                        <td className="now">
+                          <span className="box" />
+                        </td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
 
