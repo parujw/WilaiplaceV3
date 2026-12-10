@@ -65,7 +65,7 @@ export const NOTICE_TITLE: Record<NoticeTone, string> = {
 
 /** เนื้อความเป็นย่อหน้า — ฉบับทางการยาวกว่าและระบุกำหนดชำระ ใช้เป็นหลักฐานการแจ้งเตือนได้ */
 export const NOTICE_BODY: Record<NoticeTone, string[]> = {
-  upcoming: ["ทางอาคารขอแจ้งยอดค่าเช่าตามรายละเอียดด้านล่าง กรุณาชำระภายในวันครบกำหนด"],
+  upcoming: ["ทางอาคารขอแจ้งยอดค่าเช่าตามรายละเอียดด้านล่าง กรุณาชำระโดยเร็ว"],
   gentle: ["ทางอาคารขอแจ้งยอดค่าเช่าที่ครบกำหนดชำระแล้วตามรายละเอียดด้านล่าง เผื่อท่านอาจหลงลืม กรุณาชำระเมื่อสะดวก"],
   firm: [
     "ยอดค่าเช่าตามรายละเอียดด้านล่างเกินกำหนดชำระแล้ว ทางอาคารขอความร่วมมือให้ท่านชำระโดยเร็ว " +
@@ -79,10 +79,14 @@ export const NOTICE_BODY: Record<NoticeTone, string[]> = {
   ],
 };
 
-/** แยกยอดที่เกินกำหนดแล้วกับยอดที่ยังไม่ถึงกำหนด — ผู้เช่าจะได้เห็นว่าส่วนไหนเลยกำหนดจริง */
-export function noticeTotals(n: Notice): { overdue: number; notYetDue: number; total: number } {
-  const overdue = n.bills.filter((b) => b.days > 0).reduce((sum, b) => sum + b.balance, 0);
-  return { overdue, notYetDue: n.total - overdue, total: n.total };
+/**
+ * วันครบกำหนดที่พิมพ์ลงใบ — เฉพาะที่ผ่านมาแล้ว
+ *
+ * ผู้เช่าต้องจ่ายทันทีหลังออกบิล แต่ dueDate ในระบบเป็นวันที่ของเดือนถัดไป (บิล ธ.ค. ครบ 5 ม.ค.)
+ * พิมพ์วันในอนาคตลงไปผู้เช่าจะเข้าใจว่ายังไม่ต้องจ่าย จึงเว้นไว้ และไม่แยกยอด "ยังไม่ถึงกำหนด"
+ */
+export function printedDueDate(bill: { dueDate: string; days: number }): string | null {
+  return bill.days > 0 ? bill.dueDate : null;
 }
 
 /** ยอดรวมของใบทั้งหมด — แสดงบนจอก่อนพิมพ์ ให้รู้ว่ากำลังจะแจกกี่ห้อง เป็นเงินเท่าไหร่ */

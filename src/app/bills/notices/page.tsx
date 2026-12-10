@@ -2,7 +2,7 @@ import Link from "next/link";
 import { cycleLabel, thaiDate } from "@/lib/format";
 import { requireContext } from "@/lib/guard";
 import { LINE_CONTACT } from "@/lib/line-contact";
-import { NOTICE_BODY, NOTICE_TITLE, buildNotices, noticeSummary, noticeTotals, paginateNotices } from "@/lib/notices";
+import { NOTICE_BODY, NOTICE_TITLE, buildNotices, noticeSummary, paginateNotices, printedDueDate } from "@/lib/notices";
 import { paymentFor } from "@/lib/payment-default";
 import { listBills } from "@/lib/repo";
 import { sarabun } from "../../meter/slips/font";
@@ -88,7 +88,6 @@ export default async function NoticesPage({ searchParams }: { searchParams: Prom
         pages.map((page, i) => (
           <section className="page" key={i}>
             {page.map((n) => {
-              const totals = noticeTotals(n);
               return (
               <article className={`slip notice ${n.tone === "formal" ? "full" : ""}`} key={n.roomId}>
                 <p className={`title ${n.tone}`}>{NOTICE_TITLE[n.tone]}</p>
@@ -121,31 +120,17 @@ export default async function NoticesPage({ searchParams }: { searchParams: Prom
                     {n.bills.map((b) => (
                       <tr key={b.id}>
                         <td>{cycleLabel(b.cycle, "full")}</td>
-                        <td>{thaiDate(b.dueDate)}</td>
-                        <td className="num">{b.days > 0 ? `${b.days} วัน` : "ยังไม่เลย"}</td>
+                        {/* บิลต้องจ่ายทันทีที่ออก — วันครบกำหนดในอนาคตไม่พิมพ์ ผู้เช่าจะเข้าใจว่ายังไม่ต้องจ่าย */}
+                        <td>{printedDueDate(b) ? thaiDate(printedDueDate(b)) : "—"}</td>
+                        <td className="num">{b.days > 0 ? `${b.days} วัน` : "—"}</td>
                         <td className="num">{b.balance.toLocaleString("th-TH")}</td>
                       </tr>
                     ))}
                   </tbody>
                   <tfoot>
-                    {/* แยกส่วนที่เกินกำหนดจริงออกจากส่วนที่ยังไม่ถึงกำหนด แสดงเมื่อมีทั้งสองแบบเท่านั้น */}
-                    {totals.overdue > 0 && totals.notYetDue > 0 ? (
-                      <>
-                        <tr className="sub">
-                          <td colSpan={3}>ยอดค้างชำระที่เกินกำหนด</td>
-                          <td className="num">{totals.overdue.toLocaleString("th-TH")}</td>
-                        </tr>
-                        <tr className="sub">
-                          <td colSpan={3}>ยอดที่ยังไม่ถึงกำหนดชำระ</td>
-                          <td className="num">{totals.notYetDue.toLocaleString("th-TH")}</td>
-                        </tr>
-                      </>
-                    ) : null}
                     <tr>
-                      <td colSpan={3}>
-                        {totals.overdue === 0 ? "ยอดที่ต้องชำระ" : totals.notYetDue === 0 ? "ยอดค้างชำระที่เกินกำหนด" : "ยอดเรียกเก็บรวม"}
-                      </td>
-                      <td className="num">{totals.total.toLocaleString("th-TH")}</td>
+                      <td colSpan={3}>ยอดค้างชำระรวม</td>
+                      <td className="num">{n.total.toLocaleString("th-TH")}</td>
                     </tr>
                   </tfoot>
                 </table>
