@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { buildAlerts, type Alert } from "./alerts";
 import { buildWorld } from "./world";
-import { outstandingOfTenancy, tenancyLeaseIds } from "./tenancy";
+import { outstandingOfTenancy, ownOutstanding, tenancyLeaseIds } from "./tenancy";
 import { currentCycle, daysOverdue, dueDateFor, nextCycle, previousCycle } from "./billing";
 import {
   actualsByCycle, collectionRate, expirySchedule, recurringMonthly, rentBand, vacancyLoss,
@@ -166,8 +166,8 @@ export async function getSummary(propertyId: string, cycle = currentCycle()): Pr
     occupied: rooms.filter((r) => r.activeLeaseId).length,
     billed: ofCycle.reduce((s, b) => s + b.total, 0),
     collected: ofCycle.reduce((s, b) => s + b.paid, 0),
-    // ยอดค้างนับทุกรอบ ไม่ใช่แค่รอบนี้ — หนี้เก่าคือหนี้
-    outstanding: live.reduce((s, b) => s + b.balance, 0),
+    // ยอดค้างนับทุกรอบ ไม่ใช่แค่รอบนี้ — หนี้เก่าคือหนี้ แต่ยอดยกมาในบิลใหม่ไม่นับซ้ำ
+    outstanding: [...ownOutstanding(live).values()].reduce((s, n) => s + n, 0),
     billsIssued: ofCycle.length,
     billsPaid: ofCycle.filter((b) => b.status === "paid").length,
     openMaintenance: maintenance.filter((m) => m.status === "open" || m.status === "in_progress").length,
@@ -270,12 +270,15 @@ export async function recentActivity(propertyId: string, limit = 12): Promise<Ac
 
 /** ยอดค้างแยกตามอายุหนี้ */
 export async function agingReport(propertyId: string) {
-  const bills = (await billsOf(propertyId)).filter((b) => b.status !== "void" && b.balance > 0);
+  const all = await billsOf(propertyId);
+  // ยอดของรอบนั้นเอง — หนี้เดือนเก่าที่ยกมาในบิลใหม่ นับที่อายุของบิลเก่าครั้งเดียว
+  const own = ownOutstanding(all);
+  const bills = all.filter((b) => b.status !== "void" && b.balance > 0);
   const buckets = { current: 0, "1-30": 0, "31-60": 0, "60+": 0 };
   for (const b of bills) {
     const days = daysOverdue(b.dueDate);
     const key = days <= 0 ? "current" : days <= 30 ? "1-30" : days <= 60 ? "31-60" : "60+";
-    buckets[key] += b.balance;
+    buckets[key] += own.get(b.id) ?? 0;
   }
   return { buckets, bills: bills.sort((a, b) => a.dueDate.localeCompare(b.dueDate)) };
 }

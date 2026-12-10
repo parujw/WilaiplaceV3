@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { costFor, latestBilledCycle, monthlyPnl } from "./accounting";
 import { parseExpense } from "./expense-input";
-import { buildNotices } from "./notices";
+import { buildNotices, noticeSummary } from "./notices";
 import type { Bill, BillLine, Expense, UtilityCost } from "./types";
 
 const line = (type: BillLine["type"], qty: number, rate: number): BillLine => ({ type, label: type, qty, rate, amount: qty * rate });
@@ -74,5 +74,22 @@ describe("buildNotices", () => {
     expect(notices[0].total).toBe(6000);
     expect(notices[0].tone).toBe("formal");
     expect(buildNotices([bill({ dueDate: "2026-10-15" })], today, 8)).toHaveLength(0);
+  });
+
+  it("minDays 0 รวมบิลที่ยังไม่ถึงกำหนด ใบที่ไม่มีอะไรเลยกำหนดใช้ถ้อยคำแจ้งยอด ไม่ใช่ทวง", () => {
+    const today = new Date("2026-10-20T00:00:00Z");
+    const notices = buildNotices(
+      [
+        bill({ id: "a", dueDate: "2026-10-05" }),
+        bill({ id: "c", roomId: "r2", roomNo: "102", dueDate: "2026-10-30" }),
+      ],
+      today,
+      0,
+    );
+    expect(notices.map((n) => [n.roomNo, n.tone])).toEqual([
+      ["101", "firm"],
+      ["102", "upcoming"],
+    ]);
+    expect(noticeSummary(notices)).toEqual({ rooms: 2, total: 6000, overdueRooms: 1 });
   });
 });

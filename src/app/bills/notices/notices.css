@@ -1,5 +1,6 @@
-/* ใบเตือนค้างชำระ — ใช้โครง .slips/.page/.slip จาก slips.css แผ่นละ 2 ใบ */
+/* ใบเตือนชำระ — ใช้โครง .slips/.page/.slip จาก slips.css แผ่นละ 2 ใบ ความสูงใบคงที่ 130mm */
 .notice .title { font-size: 15pt; font-weight: 800; }
+.notice .title.upcoming { color: var(--brand); }
 .notice .title.formal { color: #b91c1c; }
 .notice .meta { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 3mm; }
 .notice .room { font-size: 20pt; font-weight: 800; line-height: 1; }
@@ -9,9 +10,44 @@
 .notice th { color: var(--muted); font-weight: 600; }
 .notice td.num, .notice th.num { text-align: right; }
 .notice tfoot td { font-weight: 800; font-size: 11pt; border-bottom: none; }
-.notice .pay { margin-top: 3mm; padding: 2mm 3mm; background: var(--box); border-radius: 2mm; font-size: 9.5pt; }
-.notice .foot { margin-top: 4mm; display: flex; justify-content: space-between; color: var(--muted); font-size: 9pt; }
-.notice-filter { display: flex; gap: 2mm; justify-content: center; margin: 4mm 0; font-size: 10pt; }
+.notice .foot { margin-top: 3mm; display: flex; justify-content: space-between; color: var(--muted); font-size: 9pt; }
+
+/* ช่องทางชำระ — QR 20mm เท่ากับ QR ไลน์ในใบจดมิเตอร์ สแกนติดสบาย */
+.notice-pay {
+  display: flex;
+  align-items: center;
+  gap: 4mm;
+  margin-top: 3mm;
+  border-radius: 1.5mm;
+  background: var(--box);
+  padding: 2mm 3mm;
+  font-size: 9pt;
+  line-height: 1.4;
+}
+.notice-pay p { margin: 0; }
+.notice-pay-title { font-weight: 800; font-size: 10pt; }
+
+.notice-filter { display: flex; flex-wrap: wrap; gap: 2mm; justify-content: center; margin: 4mm 0 2mm; font-size: 10pt; }
 .notice-filter a { padding: 1.5mm 3mm; border-radius: 999px; background: #f3f4f6; color: inherit; text-decoration: none; }
 .notice-filter a.on { background: #1f2937; color: #fff; }
-@media print { .notice-filter { display: none; } }
+
+/* สรุปบนจอ — กี่ห้อง กี่บาท กี่แผ่น และพิมพ์ใหม่ทีละห้อง */
+.notice-summary {
+  box-sizing: border-box;
+  width: 210mm;
+  max-width: calc(100vw - 32px);
+  margin: 0 auto 16px;
+  border-radius: 3mm;
+  background: #fff;
+  padding: 10px 14px;
+  font-size: 10.5pt;
+  text-align: center;
+}
+.notice-summary p { margin: 0; }
+.notice-rooms { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 8px !important; }
+.notice-rooms a { padding: 2px 9px; border-radius: 999px; background: #f3f1ed; color: inherit; font-size: 9.5pt; font-weight: 700; text-decoration: none; }
+
+@media print {
+  .notice-filter, .notice-summary { display: none; }
+  .notice-pay, .notice-pay .qr { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}

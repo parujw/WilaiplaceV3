@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { carryOverFor, outstandingOfTenancy, tenancyLeaseIds } from "./tenancy";
+import { carryOverFor, outstandingOfTenancy, ownOutstanding, tenancyLeaseIds } from "./tenancy";
 import type { Bill, Lease, Rates } from "./types";
 
 const RATES: Rates = { elec: 8, water: 20, ac: 0, internet: 0, parking: 0 };
@@ -86,5 +86,41 @@ describe("carryOverFor", () => {
   it("ย้ายห้องแล้วหนี้ห้องเก่ายังตามมาที่บิลห้องใหม่", () => {
     const bills = [bill({ id: "เก่า", cycle: "202608", roomId: "wlp1-502", leaseId: "L-A" })];
     expect(carryOverFor(bills, new Set(["L-A", "L-B"]), "T0001", "202609")).toBe(4000);
+  });
+});
+
+describe("ownOutstanding — ยอดยกมาไม่นับซ้ำ", () => {
+  const rent = (amount: number) => ({ type: "rent" as const, label: "ค่าเช่าห้อง", qty: 1, rate: amount, amount });
+  const carry = (amount: number) => ({ type: "carryOver" as const, label: "ยอดค้างยกมา", qty: 1, rate: amount, amount });
+  // ค้างสามเดือนติดกัน แต่ละเดือนค่าเช่า 5,960 — บิลใหม่ยกยอดเดิมมาทั้งก้อน
+  const oct = bill({ id: "oct", cycle: "202610", lines: [rent(5960)], total: 5960, balance: 5960 });
+  const nov = bill({ id: "nov", cycle: "202611", lines: [rent(5960), carry(5960)], total: 11920, balance: 11920 });
+  // บิล ธ.ค. ที่ออกด้วยวิธีเดิม ยกมา 17,880 (นับ ต.ค. ซ้ำ) — ยอดของรอบนี้เองยังต้องได้ 5,960
+  const dec = bill({ id: "dec", cycle: "202612", lines: [rent(5960), carry(17880)], total: 23840, balance: 23840 });
+
+  it("ค้างสามเดือน หนี้จริงคือสามเดือน ไม่ใช่ 41,720", () => {
+    const own = ownOutstanding([oct, nov, dec]);
+    expect([own.get("oct"), own.get("nov"), own.get("dec")]).toEqual([5960, 5960, 5960]);
+    expect(outstandingOfTenancy([oct, nov, dec], new Set(["L-A"]), "T0001")).toBe(17880);
+  });
+
+  it("ยอดยกมาของบิลใหม่ไม่ทบซ้ำ — ธ.ค. ยกมาแค่ ต.ค. + พ.ย.", () => {
+    expect(carryOverFor([oct, nov], new Set(["L-A"]), "T0001", "202612")).toBe(11920);
+  });
+
+  it("จ่ายบิลล่าสุดเต็มจำนวน บิลเก่าปิดไปด้วย", () => {
+    const paidNov = { ...nov, paid: 11920, balance: 0, status: "paid" as const };
+    const own = ownOutstanding([oct, paidNov]);
+    expect([own.get("oct"), own.get("nov")]).toEqual([0, 0]);
+  });
+
+  it("จ่ายบางส่วนในบิลที่มียอดยกมา ตัดหนี้เก่าก่อน", () => {
+    const partNov = { ...nov, paid: 3000, balance: 8920, status: "partial" as const };
+    const own = ownOutstanding([oct, partNov]);
+    expect([own.get("oct"), own.get("nov")]).toEqual([2960, 5960]);
+  });
+
+  it("บิลที่ไม่มียอดยกมา ใช้ยอดค้างตามบิล", () => {
+    expect(ownOutstanding([oct]).get("oct")).toBe(5960);
   });
 });

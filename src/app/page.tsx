@@ -174,6 +174,14 @@ export default async function HomePage() {
               </div>
             ))}
           </div>
+          {aging.bills.length > 0 ? (
+            <Link
+              href="/bills/notices"
+              className="mt-3 block rounded-xl bg-accent-soft py-2.5 text-center text-[13px] font-bold text-accent-strong"
+            >
+              พิมพ์ใบเตือนชำระติดประตู
+            </Link>
+          ) : null}
         </div>
       </section>
 
