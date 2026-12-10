@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { costFor, latestBilledCycle, monthlyPnl } from "./accounting";
 import { parseExpense } from "./expense-input";
-import { buildNotices, noticeSummary, paginateNotices, printedDueDate, type Notice } from "./notices";
+import { buildNotices, noticeMessage, noticeSummary, paginateNotices, printedDueDate, type Notice } from "./notices";
 import type { Bill, BillLine, Expense, UtilityCost } from "./types";
 
 const line = (type: BillLine["type"], qty: number, rate: number): BillLine => ({ type, label: type, qty, rate, amount: qty * rate });
@@ -107,5 +107,20 @@ describe("printedDueDate", () => {
   it("บิลต้องจ่ายทันทีที่ออก — วันครบกำหนดในอนาคตไม่พิมพ์ลงใบ", () => {
     expect(printedDueDate({ dueDate: "2027-01-05", days: 0 })).toBeNull();
     expect(printedDueDate({ dueDate: "2026-11-05", days: 35 })).toBe("2026-11-05");
+  });
+});
+
+describe("noticeMessage", () => {
+  it("รวมทุกรอบที่ค้างของห้องในข้อความเดียว ยอดรวมตรงกับใบแจ้งเตือน", () => {
+    const [n] = buildNotices(
+      [bill({ id: "a", cycle: "202610", dueDate: "2026-11-05" }), bill({ id: "b", cycle: "202611", dueDate: "2026-12-05" })],
+      new Date("2026-12-10T00:00:00Z"),
+    );
+    const text = noticeMessage(n, { name: "วิไลเพลส", phone: "" }, { method: "KBank", accountNo: "123", accountName: "วิไล" }, "@933yhkou");
+    expect(text).toContain("ตุลาคม 2569 3,000 บาท");
+    expect(text).toContain("พฤศจิกายน 2569 3,000 บาท");
+    expect(text).toContain("รวม 6,000 บาท");
+    expect(text).toContain("ที่เกินกำหนดชำระ");
+    expect(text).toContain("@933yhkou");
   });
 });

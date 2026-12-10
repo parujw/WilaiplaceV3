@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
 import { CollectionChart } from "@/components/CollectionChart";
-import { IconBell, IconBuilding, IconChevron, IconDoor, IconGauge, IconReceipt, IconWallet, IconWrench } from "@/components/icons";
+import { IconBell, IconBuilding, IconChevron, IconCollect, IconDoor, IconGauge, IconReceipt, IconWallet, IconWrench } from "@/components/icons";
 import { Avatar, Badge, EmptyState, RowLink, SectionHeader, StatCard } from "@/components/ui";
 import { baht, compactBaht, cycleLabel, thaiDate } from "@/lib/format";
 import { requireContext } from "@/lib/guard";
@@ -14,7 +14,8 @@ const QUICK = [
   { href: "/meter", label: "จดมิเตอร์", Icon: IconGauge },
   { href: "/bills", label: "บิล", Icon: IconReceipt },
   { href: "/payments", label: "รับชำระ", Icon: IconWallet },
-  { href: "/maintenance", label: "แจ้งซ่อม", Icon: IconWrench },
+  // ติดตามห้องที่ยังไม่จ่ายใช้บ่อยกว่าแจ้งซ่อม — งานซ่อมยังเข้าได้จากการ์ด "งานแจ้งซ่อม" ด้านล่าง
+  { href: "/collections", label: "ติดตามค่าชำระ", Icon: IconCollect },
 ];
 
 export default async function HomePage() {

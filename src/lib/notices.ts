@@ -8,6 +8,8 @@
  */
 
 import { daysOverdue } from "./billing";
+import { cycleLabel } from "./format";
+import { salutation } from "./drafts";
 import { reminderTone, type ReminderTone } from "./drafts";
 import { ownOutstanding } from "./tenancy";
 import type { Bill } from "./types";
@@ -121,4 +123,27 @@ export function paginateNotices(notices: Notice[]): Notice[][] {
   }
   if (half.length > 0) pages.push(half);
   return pages;
+}
+
+/**
+ * ข้อความทวงทาง LINE/SMS ของทั้งห้อง — รวมทุกรอบที่ค้างในข้อความเดียว ยอดเดียวกับใบแจ้งเตือน
+ * ส่งต่อตัวผู้เช่าเท่านั้น จึงใส่ชื่อได้ ต่างจากใบที่พิมพ์ซึ่งอาจมีคนอื่นเห็น
+ */
+export function noticeMessage(
+  n: Notice,
+  property: { name: string; phone: string },
+  pay: { method: string; accountNo: string; accountName: string },
+  lineId: string,
+): string {
+  const late = n.maxDays > 0;
+  const lines = [
+    late ? `เรียน ${salutation(n.tenantName)}` : `สวัสดีค่ะ ${salutation(n.tenantName)}`,
+    `${property.name} ขอแจ้งยอดค่าเช่าห้อง ${n.roomNo}${late ? " ที่เกินกำหนดชำระ" : ""}`,
+    ...n.bills.map((b) => `• ${cycleLabel(b.cycle, "full")} ${b.balance.toLocaleString("th-TH")} บาท`),
+    `รวม ${n.total.toLocaleString("th-TH")} บาท`,
+    late ? "รบกวนชำระโดยเร็ว หรือแจ้งกำหนดวันชำระกลับมาด้วยนะคะ" : "กรุณาชำระโดยเร็วค่ะ",
+  ];
+  if (pay.accountNo) lines.push("", `ชำระได้ที่ ${pay.method} ${pay.accountNo}${pay.accountName ? ` (${pay.accountName})` : ""}`);
+  lines.push(`โอนแล้วส่งสลิปทางไลน์ ${lineId}`, "หากชำระแล้ว ขออภัยและขอบคุณมากค่ะ 🙏");
+  return lines.join("\n");
 }

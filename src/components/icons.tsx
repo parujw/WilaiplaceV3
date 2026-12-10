@@ -50,6 +50,15 @@ export const IconWallet = ({ className = base }: P) => (
   </svg>
 );
 
+/** นาฬิกา + เหรียญ — ติดตามค่าชำระ (เงินที่ถึงเวลาต้องเก็บ) */
+export const IconCollect = ({ className = base }: P) => (
+  <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden>
+    <circle cx="10" cy="12" r="7" stroke="currentColor" strokeWidth="1.8" />
+    <path d="M10 8.5V12l2.5 1.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M18.5 6.5a7 7 0 0 1 0 11" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+  </svg>
+);
+
 export const IconGauge = ({ className = base }: P) => (
   <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden>
     <path d="M4 17a8 8 0 1 1 16 0" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
