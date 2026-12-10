@@ -71,6 +71,10 @@ export default async function BillsPage({
         </div>
         {/* ออกบิลใบเดียวแบบกรอกเอง — ค่าเช่าทั้งตึกอยู่ในหน้านั้นอีกที
             ของเดิมพาไปหน้าจดมิเตอร์ตรงๆ ทำให้ออกบิลมัดจำหรือค่าซ่อมไม่ได้เลย */}
+        {/* ใบแจ้งเตือนชำระทุกห้องที่ยังไม่จ่าย — พิมพ์ทีเดียวทั้งตึก */}
+        <Link href="/bills/notices" className="rounded-full bg-surface px-3.5 py-2.5 text-[13px] font-bold">
+          พิมพ์ใบเตือน
+        </Link>
         <Link href="/bills/new" className="rounded-full bg-accent px-4 py-2.5 text-[13px] font-bold text-white">
           ออกบิล
         </Link>

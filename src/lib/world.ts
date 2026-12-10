@@ -218,7 +218,7 @@ export function buildWorld(input: WorldInput): World {
       };
     }),
     href: "/bills?status=unpaid",
-    links: overdue.length > 0 ? [{ label: "ปริ้นใบเตือนติดประตู", href: "/bills/notices" }] : undefined,
+    links: overdue.length > 0 ? [{ label: "พิมพ์ใบแจ้งเตือนชำระ", href: "/bills/notices" }] : undefined,
     automation: {
       trigger: "ทุกวัน 10:00 หลังเลยกำหนดชำระ",
       cron: "0 10 * * *",

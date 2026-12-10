@@ -4,7 +4,8 @@ import { IconBack, IconChevron } from "@/components/icons";
 import { lastReadingFor } from "@/lib/billing";
 import { cycleLabel } from "@/lib/format";
 import { requireContext } from "@/lib/guard";
-import { billingCycles, currentCycle, getRoomViews, listBills, listMeterReadings } from "@/lib/repo";
+import { billingCycles, currentCycle, getRoomViews, listBills, listLeases, listMeterReadings } from "@/lib/repo";
+import { carryOverFor, tenancyLeaseIds } from "@/lib/tenancy";
 import { MeterSheet, type MeterRow } from "./MeterSheet";
 
 export const dynamic = "force-dynamic";
@@ -18,11 +19,12 @@ export default async function MeterPage({
   const { property } = await requireContext();
   const cycle = /^\d{6}$/.test(cycleParam ?? "") ? cycleParam! : currentCycle();
 
-  const [views, readings, billsAll, cycles] = await Promise.all([
+  const [views, readings, billsAll, cycles, leases] = await Promise.all([
     getRoomViews(property.id),
     listMeterReadings(property.id),
     listBills(property.id),
     billingCycles(property.id),
+    listLeases(property.id),
   ]);
 
   const live = billsAll.filter((b) => b.status !== "void");
@@ -46,9 +48,13 @@ export default async function MeterPage({
       // จดของรอบนี้ไว้แล้ว (ออกบิลแล้ว หรือบันทึกเลขไว้ก่อน) — ขึ้นเลขเดิมให้แก้ต่อได้
       const saved = readings.find((r) => r.roomId === v.room.id && r.cycle === cycle) ?? null;
       const bill = rentBill.get(v.room.id);
-      const carryOver = live
-        .filter((b) => b.roomId === v.room.id && b.cycle < cycle)
-        .reduce((sum, b) => sum + b.balance, 0);
+      // ประมาณยอดยกมาแบบเดียวกับตอนออกบิลจริง ไม่บวกยอดยกมาของบิลก่อนซ้ำ
+      const carryOver = carryOverFor(
+        billsAll,
+        tenancyLeaseIds(leases, v.room.activeLeaseId),
+        v.tenant?.id ?? null,
+        cycle,
+      );
 
       return {
         roomId: v.room.id,
