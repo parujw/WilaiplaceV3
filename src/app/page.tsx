@@ -179,7 +179,7 @@ export default async function HomePage() {
               href="/bills/notices"
               className="mt-3 block rounded-xl bg-accent-soft py-2.5 text-center text-[13px] font-bold text-accent-strong"
             >
-              พิมพ์ใบเตือนชำระติดประตู
+              พิมพ์ใบแจ้งเตือนชำระค่าเช่า
             </Link>
           ) : null}
         </div>

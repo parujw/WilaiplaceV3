@@ -46,7 +46,9 @@ describe("reminderDraft", () => {
     expect(reminderTone(15)).toBe("firm");
     expect(reminderTone(45)).toBe("formal");
     expect(reminderDraft(bill, 3, property)).toContain("หากชำระแล้วขออภัย");
-    expect(reminderDraft(bill, 45, property)).toContain("ค้างชำระมาแล้ว 45 วัน");
+    expect(reminderDraft(bill, 45, property)).toContain("เกินกำหนดชำระมาแล้ว 45 วัน");
+    // กำหนดชำระเดียวกับหนังสือฉบับพิมพ์ ไม่สั้นกว่าที่กฎหมายกำหนดก่อนบอกเลิกสัญญา
+    expect(reminderDraft(bill, 45, property)).toContain("ภายใน 30 วัน นับแต่วันที่ได้รับ");
   });
 
   it("เติมคำว่าคุณให้ครั้งเดียว และใส่ช่องทางชำระถ้ามี", () => {

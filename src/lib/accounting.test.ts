@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { costFor, latestBilledCycle, monthlyPnl } from "./accounting";
 import { parseExpense } from "./expense-input";
-import { buildNotices, noticeSummary } from "./notices";
+import { buildNotices, noticeSummary, paginateNotices, type Notice } from "./notices";
 import type { Bill, BillLine, Expense, UtilityCost } from "./types";
 
 const line = (type: BillLine["type"], qty: number, rate: number): BillLine => ({ type, label: type, qty, rate, amount: qty * rate });
@@ -91,5 +91,14 @@ describe("buildNotices", () => {
       ["102", "upcoming"],
     ]);
     expect(noticeSummary(notices)).toEqual({ rooms: 2, total: 6000, overdueRooms: 1 });
+  });
+});
+
+describe("paginateNotices", () => {
+  const n = (roomNo: string, tone: Notice["tone"]) => ({ roomNo, tone }) as Notice;
+
+  it("ฉบับทางการได้เต็มแผ่น ใบอื่นจับคู่แผ่นละ 2 ตามลำดับห้อง", () => {
+    const pages = paginateNotices([n("101", "formal"), n("102", "firm"), n("103", "gentle"), n("104", "formal"), n("105", "firm")]);
+    expect(pages.map((p) => p.map((x) => x.roomNo))).toEqual([["101"], ["102", "103"], ["104"], ["105"]]);
   });
 });
